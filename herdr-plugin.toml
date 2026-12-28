@@ -1,0 +1,20 @@
+id = "janosmiko.herdr-path-insert"
+name = "herdr-path-insert"
+version = "0.1.0"
+min_herdr_version = "0.9.5"
+description = "Find a file or directory with fzf and insert its path into the focused pane."
+platforms = ["macos", "linux"]
+
+[[panes]]
+id = "picker"
+title = "Insert path"
+placement = "popup"
+width = "80%"
+height = "60%"
+command = ["bash", "-c", "exec bash \"$HERDR_PLUGIN_ROOT/bin/pick.sh\""]
+
+[[actions]]
+id = "open"
+title = "Insert a file path"
+description = "Find a file or directory and insert its path into the focused pane."
+command = ["bash", "-c", "exec \"${HERDR_BIN_PATH:-herdr}\" plugin pane open --plugin janosmiko.herdr-path-insert --entrypoint picker"]
