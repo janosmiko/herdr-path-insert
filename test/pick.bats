@@ -124,3 +124,38 @@ config() { printf '%s\n' "$@" >"$HERDR_PLUGIN_CONFIG_DIR/bindings.conf"; }
   [ "$status" -eq 0 ]
   [ "$output" = "" ]
 }
+
+@test "--list from home skips hidden files and ~/Library and does not follow links" {
+  mkdir -p "$HOME/Downloads/.cache" "$HOME/Library/x" "$HOME/proj/Library"
+  touch "$HOME/Downloads/a.mp4"
+  ln -s / "$HOME/disk"
+  expected=$(printf '%s\n' Downloads/ Downloads/a.mp4 Notes/ Notes/todo.md disk proj/ proj/Library/)
+  cd "$HOME"
+  [ "$(bash "$PICK" --list | LC_ALL=C sort)" = "$expected" ]
+  cd "$HOME/proj"
+  [ "$(FZF_PROMPT='..> ' bash "$PICK" --list | sed 's|^\.\./||' | LC_ALL=C sort)" = "$expected" ]
+  [ "$(FZF_PROMPT="$HOME> " bash "$PICK" --list | sed "s|^$HOME/||" | LC_ALL=C sort)" = "$expected" ]
+  [ "$(FZF_PROMPT="$HOME/proj> " bash "$PICK" --list)" = "$HOME/proj/Library/" ]
+}
+
+@test "--list in a project shows hidden files and follows links" {
+  mkdir "$TMP/proj/.github"
+  ln -s "$HOME/Notes" "$TMP/proj/notes"
+  cd "$TMP/proj"
+  run bash "$PICK" --list
+  [[ "$output" == *".github/"* && "$output" == *"notes/todo.md"* ]]
+}
+
+@test "ranks the match nearest to the search root first, then the shortest path" {
+  PICKED=a.txt run bash "$PICK"
+  rm "$TMP/bin/fzf"
+  hash -r
+  run fzf $(grep -E '^--(scheme|tiebreak)=' "$TMP/fzf.log") --filter downl <<'EOF'
+/h/go/cache/download/
+/h/My Downloads/x
+/h/Downloads/a long file name.mp4
+/h/Downloads/
+EOF
+  [ "${lines[0]}" = "/h/Downloads/" ]
+  [ "${lines[1]}" = "/h/Downloads/a long file name.mp4" ]
+}

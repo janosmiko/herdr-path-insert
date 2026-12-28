@@ -36,6 +36,8 @@ Then run `herdr server reload-config`.
 | `Ctrl-O` | Search the directory typed as the query |
 | `Esc` | Close |
 
+In a project, the list includes hidden files and follows links. From the home directory or a full path, it does neither. From home it also skips `~/Library`.
+
 ## Custom keys
 
 Add keys for your own directories to `bindings.conf` in the plugin config directory. This command prints the directory:

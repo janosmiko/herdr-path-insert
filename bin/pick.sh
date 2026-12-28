@@ -40,13 +40,21 @@ root() { local r=${FZF_PROMPT:-.> }; printf '%s' "${r%> }"; }
 go() { printf 'clear-query+change-prompt:%s> ' "$1"; }
 
 list() {
-  local r fd=fd
+  local r abs fd=fd opts=(--type f --type d --exclude .git)
   r=$(root)
   # Debian and Ubuntu install fd as fdfind.
   command -v fd >/dev/null || fd=fdfind
+  abs=$(cd "$r" && pwd -P)
+  # Following links from home can walk the whole disk: Wine links z: to /.
+  if [[ $r == /* || $HOME/ == "${abs%/}/"* ]]; then
+    opts+=(--type l)
+    [[ $abs != "$HOME" ]] || opts+=(--exclude /Library)
+  else
+    opts+=(--follow --hidden)
+  fi
   # fd with no path prints "foo", with "." it prints "./foo".
-  if [[ $r == . ]]; then "$fd" --type f --type d --follow --hidden --exclude .git
-  else "$fd" --type f --type d --follow --hidden --exclude .git . "$r"; fi
+  if [[ $r == . ]]; then "$fd" "${opts[@]}"
+  else "$fd" "${opts[@]}" . "$r"; fi
 }
 
 pick() {
@@ -73,7 +81,7 @@ pick() {
   # fzf uses the last binding of a key, so the custom bindings come after the built-in ones.
   # bash 3.2 on macOS rejects an empty array under "set -u", hence the ${binds[@]+...}.
   # shellcheck disable=SC2016
-  path=$(FZF_DEFAULT_COMMAND='bash "$PATH_INSERT" --list' fzf --height=100% --prompt '.> ' \
+  path=$(FZF_DEFAULT_COMMAND='bash "$PATH_INSERT" --list' fzf --height=100% --scheme=path --tiebreak=begin,length --prompt '.> ' \
     --header "${header# | }" \
     --bind 'ctrl-u:transform(bash "$PATH_INSERT" --up)+reload(bash "$PATH_INSERT" --list)' \
     --bind 'ctrl-t:transform(bash "$PATH_INSERT" --home)+reload(bash "$PATH_INSERT" --list)' \
