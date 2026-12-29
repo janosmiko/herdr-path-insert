@@ -33,15 +33,14 @@ load_bindings() {
 
 expand() { printf '%s' "${1/#\~/$HOME}"; }
 
-# The search root and the switches live in the fzf prompt, so the helper modes read them back from FZF_PROMPT.
-HIDDEN='hidden: ' NEWEST='newest: '
-hidden='' order='' dir_prompt=${FZF_PROMPT:-.> }
+# The search root and the hidden switch live in the fzf prompt, so the helper modes read them back from FZF_PROMPT.
+HIDDEN='hidden: '
+hidden='' dir_prompt=${FZF_PROMPT:-.> }
 [[ $dir_prompt != "$HIDDEN"* ]] || { hidden=$HIDDEN; dir_prompt=${dir_prompt#"$HIDDEN"}; }
-[[ $dir_prompt != "$NEWEST"* ]] || { order=$NEWEST; dir_prompt=${dir_prompt#"$NEWEST"}; }
 root() { printf '%s' "${dir_prompt%> }"; }
 
 # The ":" form takes the rest of the line, so the directory can contain parentheses.
-prompt() { printf 'change-prompt:%s> ' "$hidden$order$1"; }
+prompt() { printf 'change-prompt:%s> ' "$hidden$1"; }
 go() { printf 'clear-query+'; prompt "$1"; }
 
 list() {
@@ -60,12 +59,17 @@ list() {
   [[ -z $hidden ]] || opts+=(--hidden)
   # fd with no path prints "foo", with "." it prints "./foo".
   [[ $r == . ]] || opts+=(. "$r")
-  if [[ -z $order ]]; then "$fd" "${opts[@]}"
-  else
-    # With -0, fd prints "./foo" even with no path.
-    # One perl process reads all the times. stat takes other flags on macOS than on Linux, and is 3 times slower.
-    "$fd" -0 "${opts[@]}" | perl -0ne 'chomp; s|^\./||; print +(lstat)[9] // 0, " $_\n"' | LC_ALL=C sort -rn | cut -d' ' -f2-
-  fi
+  # A full sort of a home directory takes about 8 s, so perl sorts by time in batches.
+  # The shallow paths come first, so the first batch has the files that are near the root.
+  # With -0, fd prints "./foo" even with no path.
+  { "$fd" -0 --max-depth 3 "${opts[@]}"; "$fd" -0 --min-depth 4 "${opts[@]}"; } | perl -0ne '
+    BEGIN { $| = 1 }
+    chomp; s|^\./||;
+    push @batch, [(lstat)[9] // 0, $_];
+    if (@batch == 20000 || eof) {
+      print map { "$_->[1]\n" } sort { $b->[0] <=> $a->[0] } @batch;
+      @batch = ();
+    }'
 }
 
 pick() {
@@ -84,7 +88,7 @@ pick() {
     used+="${keys[i]} "
     binds+=(--bind "${keys[i]}:transform(bash \"\$PATH_INSERT\" --go $((i + 1)))+reload(bash \"\$PATH_INSERT\" --list)")
   done
-  for hint in 'ctrl-x: hidden files' 'ctrl-r: sort by time' 'ctrl-o: search the dir typed as query' 'ctrl-t: home dir' 'ctrl-u: parent dir'; do
+  for hint in 'ctrl-x: hidden files' 'ctrl-o: search the dir typed as query' 'ctrl-t: home dir' 'ctrl-u: parent dir'; do
     [[ $used == *" ${hint%%:*} "* ]] || header=" | $hint$header"
   done
 
@@ -92,12 +96,11 @@ pick() {
   # fzf uses the last binding of a key, so the custom bindings come after the built-in ones.
   # bash 3.2 on macOS rejects an empty array under "set -u", hence the ${binds[@]+...}.
   # shellcheck disable=SC2016
-  path=$(FZF_DEFAULT_COMMAND='bash "$PATH_INSERT" --list' fzf --height=100% --scheme=path --tiebreak=begin,length --prompt '.> ' \
+  path=$(FZF_DEFAULT_COMMAND='bash "$PATH_INSERT" --list' fzf --height=100% --scheme=path --tiebreak=begin,index --prompt '.> ' \
     --header "${header# | }" \
     --bind 'ctrl-u:transform(bash "$PATH_INSERT" --up)+reload(bash "$PATH_INSERT" --list)' \
     --bind 'ctrl-t:transform(bash "$PATH_INSERT" --home)+reload(bash "$PATH_INSERT" --list)' \
     --bind 'ctrl-o:transform(bash "$PATH_INSERT" --cd)+reload(bash "$PATH_INSERT" --list)' \
-    --bind 'ctrl-r:transform(bash "$PATH_INSERT" --sort)+reload(bash "$PATH_INSERT" --list)' \
     --bind 'ctrl-x:transform(bash "$PATH_INSERT" --hidden)+reload(bash "$PATH_INSERT" --list)' \
     ${binds[@]+"${binds[@]}"}) || status=$?
   case $status in
@@ -118,12 +121,6 @@ export PATH_INSERT
 
 case "${1:-}" in
   --list) list ;;
-  --sort)
-    # Without toggle-sort, fzf orders the matches by score again.
-    if [[ -n $order ]]; then order=''; else order=$NEWEST; fi
-    printf 'toggle-sort+first+'
-    prompt "$(root)"
-    ;;
   --hidden)
     if [[ -n $hidden ]]; then hidden=''; else hidden=$HIDDEN; fi
     prompt "$(root)"

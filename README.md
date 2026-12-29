@@ -34,9 +34,10 @@ Then run `herdr server reload-config`.
 | `Ctrl-U` | Search the parent directory |
 | `Ctrl-T` | Search the home directory |
 | `Ctrl-O` | Search the directory typed as the query |
-| `Ctrl-R` | Sort by modification time, newest at the bottom |
 | `Ctrl-X` | Show or hide hidden files |
 | `Esc` | Close |
+
+Among equal matches, the newest files come first. In a large directory, this order is exact only for the top three levels.
 
 In a project, the list follows links. From the home directory or a full path, it does not. From home it also skips `~/Library`.
 

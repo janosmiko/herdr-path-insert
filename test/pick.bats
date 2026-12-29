@@ -117,27 +117,20 @@ config() { printf '%s\n' "$@" >"$HERDR_PLUGIN_CONFIG_DIR/bindings.conf"; }
   [ "$output" = "clear-query+change-prompt:/a/b/..> " ]
 }
 
-@test "--sort switches the time order on and off and keeps the directory" {
-  run bash "$PICK" --sort
-  [ "$output" = "toggle-sort+first+change-prompt:newest: .> " ]
-  FZF_PROMPT="newest: /a/b> " run bash "$PICK" --sort
-  [ "$output" = "toggle-sort+first+change-prompt:/a/b> " ]
-}
-
-@test "a directory change keeps the time order" {
-  FZF_PROMPT="newest: /a/b> " run bash "$PICK" --up
-  [ "$output" = "clear-query+change-prompt:newest: /a/b/..> " ]
-  FZF_PROMPT="newest: .> " run bash "$PICK" --home
-  [ "$output" = "clear-query+change-prompt:newest: $HOME> " ]
-}
-
-@test "--list in time order prints the newest path first" {
+@test "--list prints the newest path first" {
   cd "$TMP/proj"
   touch -t 202001010000 "my old.txt"
   touch -t 202201010000 a.txt
   touch -t 202101010000 sub
-  FZF_PROMPT="newest: .> " run bash "$PICK" --list
+  run bash "$PICK" --list
   [ "$output" = "$(printf 'a.txt\nsub/\nmy old.txt')" ]
+}
+
+@test "--list prints shallow and deep paths once each" {
+  mkdir -p "$TMP/deep/1/2/3/4"
+  touch "$TMP/deep/1/2/3/4/f"
+  cd "$TMP/deep"
+  [ "$(bash "$PICK" --list | LC_ALL=C sort)" = "$(printf '%s\n' 1/ 1/2/ 1/2/3/ 1/2/3/4/ 1/2/3/4/f)" ]
 }
 
 @test "--cd accepts only an existing directory" {
@@ -161,15 +154,11 @@ config() { printf '%s\n' "$@" >"$HERDR_PLUGIN_CONFIG_DIR/bindings.conf"; }
   [ "$(FZF_PROMPT="$HOME/proj> " bash "$PICK" --list)" = "$HOME/proj/Library/" ]
 }
 
-@test "--hidden switches hidden files on and off and keeps the directory and the order" {
+@test "--hidden switches hidden files on and off and keeps the directory" {
   run bash "$PICK" --hidden
   [ "$output" = "change-prompt:hidden: .> " ]
-  FZF_PROMPT="newest: /a/b> " run bash "$PICK" --hidden
-  [ "$output" = "change-prompt:hidden: newest: /a/b> " ]
-  FZF_PROMPT="hidden: newest: /a/b> " run bash "$PICK" --hidden
-  [ "$output" = "change-prompt:newest: /a/b> " ]
-  FZF_PROMPT="hidden: newest: /a/b> " run bash "$PICK" --sort
-  [ "$output" = "toggle-sort+first+change-prompt:hidden: /a/b> " ]
+  FZF_PROMPT="hidden: /a/b> " run bash "$PICK" --hidden
+  [ "$output" = "change-prompt:/a/b> " ]
   FZF_PROMPT="hidden: /a/b> " run bash "$PICK" --up
   [ "$output" = "clear-query+change-prompt:hidden: /a/b/..> " ]
 }
@@ -192,7 +181,7 @@ config() { printf '%s\n' "$@" >"$HERDR_PLUGIN_CONFIG_DIR/bindings.conf"; }
   [[ "$output" == *"notes/todo.md"* ]]
 }
 
-@test "ranks the match nearest to the search root first, then the shortest path" {
+@test "ranks the match nearest to the search root first, then keeps the time order of the list" {
   PICKED=a.txt run bash "$PICK"
   rm "$TMP/bin/fzf"
   hash -r
@@ -202,6 +191,6 @@ config() { printf '%s\n' "$@" >"$HERDR_PLUGIN_CONFIG_DIR/bindings.conf"; }
 /h/Downloads/a long file name.mp4
 /h/Downloads/
 EOF
-  [ "${lines[0]}" = "/h/Downloads/" ]
-  [ "${lines[1]}" = "/h/Downloads/a long file name.mp4" ]
+  [ "${lines[0]}" = "/h/Downloads/a long file name.mp4" ]
+  [ "${lines[1]}" = "/h/Downloads/" ]
 }
