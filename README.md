@@ -6,7 +6,7 @@ The picker opens in a popup and starts in the directory of the focused pane. The
 
 ## Requirements
 
-fzf 0.46 or later, fd, jq, bash.
+fzf 0.46 or later, fd, jq, perl, bash.
 
 ## Install
 
@@ -34,6 +34,7 @@ Then run `herdr server reload-config`.
 | `Ctrl-U` | Search the parent directory |
 | `Ctrl-T` | Search the home directory |
 | `Ctrl-O` | Search the directory typed as the query |
+| `Ctrl-R` | Sort by modification time, newest at the bottom |
 | `Esc` | Close |
 
 In a project, the list includes hidden files and follows links. From the home directory or a full path, it does neither. From home it also skips `~/Library`.

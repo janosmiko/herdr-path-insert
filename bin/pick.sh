@@ -33,11 +33,14 @@ load_bindings() {
 
 expand() { printf '%s' "${1/#\~/$HOME}"; }
 
-# The search root lives in the fzf prompt, so the helper modes read it back from FZF_PROMPT.
-root() { local r=${FZF_PROMPT:-.> }; printf '%s' "${r%> }"; }
+# The search root and the sort order live in the fzf prompt, so the helper modes read them back from FZF_PROMPT.
+NEWEST='newest: '
+order=''
+[[ ${FZF_PROMPT:-} != "$NEWEST"* ]] || order=$NEWEST
+root() { local r=${FZF_PROMPT:-.> }; r=${r#"$NEWEST"}; printf '%s' "${r%> }"; }
 
 # The ":" form takes the rest of the line, so the directory can contain parentheses.
-go() { printf 'clear-query+change-prompt:%s> ' "$1"; }
+go() { printf 'clear-query+change-prompt:%s> ' "$order$1"; }
 
 list() {
   local r abs fd=fd opts=(--type f --type d --exclude .git)
@@ -53,8 +56,13 @@ list() {
     opts+=(--follow --hidden)
   fi
   # fd with no path prints "foo", with "." it prints "./foo".
-  if [[ $r == . ]]; then "$fd" "${opts[@]}"
-  else "$fd" "${opts[@]}" . "$r"; fi
+  [[ $r == . ]] || opts+=(. "$r")
+  if [[ -z $order ]]; then "$fd" "${opts[@]}"
+  else
+    # With -0, fd prints "./foo" even with no path.
+    # One perl process reads all the times. stat takes other flags on macOS than on Linux, and is 3 times slower.
+    "$fd" -0 "${opts[@]}" | perl -0ne 'chomp; s|^\./||; print +(lstat)[9] // 0, " $_\n"' | LC_ALL=C sort -rn | cut -d' ' -f2-
+  fi
 }
 
 pick() {
@@ -73,7 +81,7 @@ pick() {
     used+="${keys[i]} "
     binds+=(--bind "${keys[i]}:transform(bash \"\$PATH_INSERT\" --go $((i + 1)))+reload(bash \"\$PATH_INSERT\" --list)")
   done
-  for hint in 'ctrl-o: search the dir typed as query' 'ctrl-t: home dir' 'ctrl-u: parent dir'; do
+  for hint in 'ctrl-r: sort by time' 'ctrl-o: search the dir typed as query' 'ctrl-t: home dir' 'ctrl-u: parent dir'; do
     [[ $used == *" ${hint%%:*} "* ]] || header=" | $hint$header"
   done
 
@@ -86,6 +94,7 @@ pick() {
     --bind 'ctrl-u:transform(bash "$PATH_INSERT" --up)+reload(bash "$PATH_INSERT" --list)' \
     --bind 'ctrl-t:transform(bash "$PATH_INSERT" --home)+reload(bash "$PATH_INSERT" --list)' \
     --bind 'ctrl-o:transform(bash "$PATH_INSERT" --cd)+reload(bash "$PATH_INSERT" --list)' \
+    --bind 'ctrl-r:transform(bash "$PATH_INSERT" --sort)+reload(bash "$PATH_INSERT" --list)' \
     ${binds[@]+"${binds[@]}"}) || status=$?
   case $status in
     0) ;;
@@ -105,6 +114,11 @@ export PATH_INSERT
 
 case "${1:-}" in
   --list) list ;;
+  --sort)
+    # Without toggle-sort, fzf orders the matches by score again.
+    if [[ -n $order ]]; then order=''; else order=$NEWEST; fi
+    printf 'toggle-sort+first+change-prompt:%s> ' "$order$(root)"
+    ;;
   --home) go "$HOME" ;;
   --up)
     r=$(root)

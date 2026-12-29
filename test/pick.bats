@@ -117,6 +117,29 @@ config() { printf '%s\n' "$@" >"$HERDR_PLUGIN_CONFIG_DIR/bindings.conf"; }
   [ "$output" = "clear-query+change-prompt:/a/b/..> " ]
 }
 
+@test "--sort switches the time order on and off and keeps the directory" {
+  run bash "$PICK" --sort
+  [ "$output" = "toggle-sort+first+change-prompt:newest: .> " ]
+  FZF_PROMPT="newest: /a/b> " run bash "$PICK" --sort
+  [ "$output" = "toggle-sort+first+change-prompt:/a/b> " ]
+}
+
+@test "a directory change keeps the time order" {
+  FZF_PROMPT="newest: /a/b> " run bash "$PICK" --up
+  [ "$output" = "clear-query+change-prompt:newest: /a/b/..> " ]
+  FZF_PROMPT="newest: .> " run bash "$PICK" --home
+  [ "$output" = "clear-query+change-prompt:newest: $HOME> " ]
+}
+
+@test "--list in time order prints the newest path first" {
+  cd "$TMP/proj"
+  touch -t 202001010000 "my old.txt"
+  touch -t 202201010000 a.txt
+  touch -t 202101010000 sub
+  FZF_PROMPT="newest: .> " run bash "$PICK" --list
+  [ "$output" = "$(printf 'a.txt\nsub/\nmy old.txt')" ]
+}
+
 @test "--cd accepts only an existing directory" {
   FZF_QUERY="~/Notes" run bash "$PICK" --cd
   [ "$output" = "clear-query+change-prompt:$HOME/Notes> " ]
