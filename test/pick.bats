@@ -161,12 +161,35 @@ config() { printf '%s\n' "$@" >"$HERDR_PLUGIN_CONFIG_DIR/bindings.conf"; }
   [ "$(FZF_PROMPT="$HOME/proj> " bash "$PICK" --list)" = "$HOME/proj/Library/" ]
 }
 
-@test "--list in a project shows hidden files and follows links" {
-  mkdir "$TMP/proj/.github"
+@test "--hidden switches hidden files on and off and keeps the directory and the order" {
+  run bash "$PICK" --hidden
+  [ "$output" = "change-prompt:hidden: .> " ]
+  FZF_PROMPT="newest: /a/b> " run bash "$PICK" --hidden
+  [ "$output" = "change-prompt:hidden: newest: /a/b> " ]
+  FZF_PROMPT="hidden: newest: /a/b> " run bash "$PICK" --hidden
+  [ "$output" = "change-prompt:newest: /a/b> " ]
+  FZF_PROMPT="hidden: newest: /a/b> " run bash "$PICK" --sort
+  [ "$output" = "toggle-sort+first+change-prompt:hidden: /a/b> " ]
+  FZF_PROMPT="hidden: /a/b> " run bash "$PICK" --up
+  [ "$output" = "clear-query+change-prompt:hidden: /a/b/..> " ]
+}
+
+@test "--list shows hidden files only when they are switched on" {
+  mkdir "$TMP/proj/.github" "$HOME/.config"
+  cd "$TMP/proj"
+  run bash "$PICK" --list
+  [[ "$output" == *"a.txt"* && "$output" != *".github"* ]]
+  FZF_PROMPT="hidden: .> " run bash "$PICK" --list
+  [[ "$output" == *"a.txt"* && "$output" == *".github/"* ]]
+  FZF_PROMPT="hidden: $HOME> " run bash "$PICK" --list
+  [[ "$output" == *"$HOME/.config/"* ]]
+}
+
+@test "--list in a project follows links" {
   ln -s "$HOME/Notes" "$TMP/proj/notes"
   cd "$TMP/proj"
   run bash "$PICK" --list
-  [[ "$output" == *".github/"* && "$output" == *"notes/todo.md"* ]]
+  [[ "$output" == *"notes/todo.md"* ]]
 }
 
 @test "ranks the match nearest to the search root first, then the shortest path" {

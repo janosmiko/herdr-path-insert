@@ -33,14 +33,16 @@ load_bindings() {
 
 expand() { printf '%s' "${1/#\~/$HOME}"; }
 
-# The search root and the sort order live in the fzf prompt, so the helper modes read them back from FZF_PROMPT.
-NEWEST='newest: '
-order=''
-[[ ${FZF_PROMPT:-} != "$NEWEST"* ]] || order=$NEWEST
-root() { local r=${FZF_PROMPT:-.> }; r=${r#"$NEWEST"}; printf '%s' "${r%> }"; }
+# The search root and the switches live in the fzf prompt, so the helper modes read them back from FZF_PROMPT.
+HIDDEN='hidden: ' NEWEST='newest: '
+hidden='' order='' dir_prompt=${FZF_PROMPT:-.> }
+[[ $dir_prompt != "$HIDDEN"* ]] || { hidden=$HIDDEN; dir_prompt=${dir_prompt#"$HIDDEN"}; }
+[[ $dir_prompt != "$NEWEST"* ]] || { order=$NEWEST; dir_prompt=${dir_prompt#"$NEWEST"}; }
+root() { printf '%s' "${dir_prompt%> }"; }
 
 # The ":" form takes the rest of the line, so the directory can contain parentheses.
-go() { printf 'clear-query+change-prompt:%s> ' "$order$1"; }
+prompt() { printf 'change-prompt:%s> ' "$hidden$order$1"; }
+go() { printf 'clear-query+'; prompt "$1"; }
 
 list() {
   local r abs fd=fd opts=(--type f --type d --exclude .git)
@@ -53,8 +55,9 @@ list() {
     opts+=(--type l)
     [[ $abs != "$HOME" ]] || opts+=(--exclude /Library)
   else
-    opts+=(--follow --hidden)
+    opts+=(--follow)
   fi
+  [[ -z $hidden ]] || opts+=(--hidden)
   # fd with no path prints "foo", with "." it prints "./foo".
   [[ $r == . ]] || opts+=(. "$r")
   if [[ -z $order ]]; then "$fd" "${opts[@]}"
@@ -81,7 +84,7 @@ pick() {
     used+="${keys[i]} "
     binds+=(--bind "${keys[i]}:transform(bash \"\$PATH_INSERT\" --go $((i + 1)))+reload(bash \"\$PATH_INSERT\" --list)")
   done
-  for hint in 'ctrl-r: sort by time' 'ctrl-o: search the dir typed as query' 'ctrl-t: home dir' 'ctrl-u: parent dir'; do
+  for hint in 'ctrl-x: hidden files' 'ctrl-r: sort by time' 'ctrl-o: search the dir typed as query' 'ctrl-t: home dir' 'ctrl-u: parent dir'; do
     [[ $used == *" ${hint%%:*} "* ]] || header=" | $hint$header"
   done
 
@@ -95,6 +98,7 @@ pick() {
     --bind 'ctrl-t:transform(bash "$PATH_INSERT" --home)+reload(bash "$PATH_INSERT" --list)' \
     --bind 'ctrl-o:transform(bash "$PATH_INSERT" --cd)+reload(bash "$PATH_INSERT" --list)' \
     --bind 'ctrl-r:transform(bash "$PATH_INSERT" --sort)+reload(bash "$PATH_INSERT" --list)' \
+    --bind 'ctrl-x:transform(bash "$PATH_INSERT" --hidden)+reload(bash "$PATH_INSERT" --list)' \
     ${binds[@]+"${binds[@]}"}) || status=$?
   case $status in
     0) ;;
@@ -117,7 +121,12 @@ case "${1:-}" in
   --sort)
     # Without toggle-sort, fzf orders the matches by score again.
     if [[ -n $order ]]; then order=''; else order=$NEWEST; fi
-    printf 'toggle-sort+first+change-prompt:%s> ' "$order$(root)"
+    printf 'toggle-sort+first+'
+    prompt "$(root)"
+    ;;
+  --hidden)
+    if [[ -n $hidden ]]; then hidden=''; else hidden=$HIDDEN; fi
+    prompt "$(root)"
     ;;
   --home) go "$HOME" ;;
   --up)

@@ -35,9 +35,10 @@ Then run `herdr server reload-config`.
 | `Ctrl-T` | Search the home directory |
 | `Ctrl-O` | Search the directory typed as the query |
 | `Ctrl-R` | Sort by modification time, newest at the bottom |
+| `Ctrl-X` | Show or hide hidden files |
 | `Esc` | Close |
 
-In a project, the list includes hidden files and follows links. From the home directory or a full path, it does neither. From home it also skips `~/Library`.
+In a project, the list follows links. From the home directory or a full path, it does not. From home it also skips `~/Library`.
 
 ## Custom keys
 
